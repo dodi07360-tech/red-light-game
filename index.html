@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Красный свет — игра на реакцию</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap">
+<style>
+:root{
+  --bg:#e3ebf0; --ink:#13232e; --muted:#5b707e; --card:#f4f8fa; --line:#c3d1da;
+  --go:#e4222b; --early:#f1b93c; --good:#1f8a5b;
+  --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#17252f;--ink:#eaf1f5;--muted:#9bb0bd;--card:#1f3240;--line:#35505f;--good:#4fd09a}
+}
+:root[data-theme="dark"]{--bg:#17252f;--ink:#eaf1f5;--muted:#9bb0bd;--card:#1f3240;--line:#35505f;--good:#4fd09a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);display:flex;flex-direction:column;transition:background .08s}
+body.go{background:var(--go);color:#fff}
+body.early{background:var(--early);color:#2a1d00}
+body.decoy{background:#1f9d62;color:#fff}
+body.peri #big{font-size:44px;margin:0}
+body.peri #msg{display:none}
+#pd{position:fixed;width:34px;height:34px;border-radius:50%;background:var(--go);box-shadow:0 0 18px var(--go);z-index:1;pointer-events:none}
+.chrome{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 0;font-size:14px;color:var(--muted)}
+body.playing .chrome{visibility:hidden}
+#gear{width:42px;height:42px;font-size:20px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;outline:none}
+#lights{display:flex;gap:10px;margin-bottom:18px;min-height:30px}
+#lights i{width:30px;height:30px;border-radius:50%;background:var(--line)}
+#lights i.on{background:var(--go);box-shadow:0 0 14px var(--go)}
+#big{font-size:clamp(56px,20vw,140px);font-weight:800;line-height:1;margin:0;letter-spacing:-.02em}
+#msg{font-size:clamp(17px,4.4vw,22px);margin:14px 0 0;max-width:24em;font-weight:500}
+#rank{margin:10px 0 0;font-size:16px;max-width:24em}
+.who-emoji{font-size:48px;line-height:1.1}
+.who-title{font-size:24px;font-weight:800;margin-top:2px}
+.who-text{margin-top:4px;opacity:.9}
+.who-diff{margin-top:8px;font-size:14px;opacity:.75}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-200%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;transition:transform .3s;z-index:20;max-width:90vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#ov.open{display:flex}
+#sheet{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:90%;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sh-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sh-top h2{margin:0;font-size:20px}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{font-weight:800;cursor:pointer;font-size:16px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
+.opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--good)}
+.opt small{display:block;color:var(--muted);font-size:12px}
+select{font:inherit;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-top:6px}
+button{font:inherit;font-size:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+.xpbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 10px}
+.xpbar i{display:block;height:100%;width:0;background:var(--good);transition:width .3s}
+.stats{display:flex;gap:8px;margin:8px 0}
+.stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:18px;color:var(--ink)}
+#bars{display:flex;align-items:flex-end;gap:5px;height:56px;margin:8px 0}
+#bars i{flex:1;background:var(--ink);opacity:.5;border-radius:4px 4px 0 0;min-height:4px}
+#bars i.best{background:var(--good);opacity:1}
+ul.ach{list-style:none;padding:0;margin:6px 0;font-size:14px}
+ul.ach li{padding:3px 0}
+ul.ach li.lock{opacity:.5}
+.terms{font-size:13px;line-height:1.5;color:var(--muted)}
+.terms p{margin:6px 0}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+@media (prefers-reduced-motion:reduce){body,#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="chrome"><span id="top"></span><button id="gear" type="button" aria-label="Настройки">⚙️</button></header>
+<div id="toast" role="status"></div>
+<div id="pd" hidden></div>
+
+<main id="stage" tabindex="0" role="button" aria-live="polite">
+  <div id="lights"></div>
+  <p id="big">Старт</p>
+  <p id="msg">Нажми в любом месте или пробел. Когда экран станет красным — жми как можно быстрее.</p>
+  <div id="rank"></div>
+</main>
+
+<div id="ov">
+  <div id="sheet" role="dialog" aria-label="Настройки">
+    <div class="sh-top"><h2>Настройки</h2><button id="close" type="button">Закрыть</button></div>
+
+    <details open>
+      <summary>Режимы и звук</summary>
+      <label class="opt" style="display:block"><span>Упражнение<small>Отдельные тренировки внимания. Они не влияют на обычный рекорд</small></span>
+        <select id="ex"><option value="none">Обычная игра</option><option value="peri">Периферийное зрение</option><option value="rhythm">Ритм</option></select></label>
+      <label class="opt"><input type="checkbox" id="f1"><span>Старт как в Формуле-1<small>Пять огней загораются и гаснут, жми после этого</small></span></label>
+      <label class="opt"><input type="checkbox" id="ser"><span>Серия из 5<small>Пять раундов подряд и итоговое среднее</small></span></label>
+      <label class="opt"><input type="checkbox" id="trp"><span>Ловушки<small>Иногда загорается зелёный — его нажимать нельзя</small></span></label>
+      <label class="opt"><input type="checkbox" id="snd" checked><span>Звук</span></label>
+      <label class="opt" style="display:block"><span>Дуэль с соперником<small>Попробуй обогнать выбранного героя</small></span>
+        <select id="duel"></select></label>
+    </details>
+
+    <details>
+      <summary>Прогресс и достижения</summary>
+      <div id="lvt" style="margin-top:8px"></div>
+      <div class="xpbar"><i id="xp"></i></div>
+      <ul class="ach" id="achl"></ul>
+    </details>
+
+    <details>
+      <summary>Статистика</summary>
+      <div class="stats">
+        <div class="stat">Лучший<b id="sBest">—</b></div>
+        <div class="stat">Среднее (5)<b id="sAvg">—</b></div>
+        <div class="stat">Попыток<b id="sCnt">0</b></div>
+      </div>
+      <div id="bars" aria-label="История попыток"></div>
+      <div class="row2"><button id="share" type="button">Поделиться результатом</button><button id="reset" type="button">Сбросить всё</button></div>
+    </details>
+
+    <details>
+      <summary>Об игре и условия использования</summary>
+      <div class="terms">
+        <p><b>Кто сделал.</b> Код этой игры написал Claude, ИИ-ассистент компании Anthropic, по идеям автора страницы. Страница не является официальным продуктом Anthropic, и Anthropic не отвечает за её работу.</p>
+        <p><b>Безопасность.</b> Игра сделана только для развлечения. В ней нет рекламы, покупок, скрытых загрузок и вредоносных действий.</p>
+        <p><b>Данные.</b> Мы не собираем и не передаём персональные данные. Рекорд, уровень и достижения хранятся только в твоём браузере. Кнопка «Сбросить всё» их удаляет.</p>
+        <p><b>Не медицинский тест.</b> Время реакции и сравнения с животными и людьми примерные и шуточные. Они не заменяют консультацию врача.</p>
+        <p><b>Упражнения.</b> Режимы «Периферийное зрение» и «Ритм» сделаны для развлечения и тренировки внимания. Они не являются лечением или медицинской программой и не гарантируют улучшения реакции. Если появились головокружение, головная боль или дискомфорт в глазах, остановись и отдохни.</p>
+        <p><b>Осторожно.</b> Экран резко меняет цвет и в режиме F1 загораются огни. Если у тебя светочувствительность или эпилепсия, будь осторожен или не играй.</p>
+        <p><b>Условия.</b> Игра предоставляется «как есть», без гарантий, для личного некоммерческого использования. Играя, ты соглашаешься с этими условиями.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var body=document.body, big=$('big'), msg=$('msg'), rank=$('rank'), stage=$('stage');
+  var START_MSG='Нажми в любом месте или пробел. Когда экран станет красным — жми как можно быстрее.';
+  var state='idle', timer=null, t0=0, times=[], best=null;
+  var ex='none', exb={peri:null,rhythm:null}, pSide='L', rI=800, rT4=0;
+  var AVG=250, seriesOn=false, traps=false, f1=false, soundOn=true, duel=-1, streak=0, xp=0, ach={}, trapPassed=false, notes=[], series=[], shareText='';
+
+  var LADDER=[
+    [110,'🪰','Муха','Мухи реагируют быстрее всех. Ты либо на уровне мухи, либо нажал наугад.'],
+    [130,'🐸','Лягушка','Язык выстрелил раньше, чем муха успела моргнуть.'],
+    [150,'🐱','Кошка','Кошки ловят всё, что шевелится. Мышам лучше не появляться.'],
+    [170,'🦅','Сокол','Заметил цель с высоты и сразу в пике.'],
+    [185,'🏎️','Пилот Формулы-1','Так реагируют пилоты на старте гонки. Команда ждёт тебя в боксах.'],
+    [200,'🥊','Боксёр-профессионал','Удар пришёл раньше, чем ты успел подумать.'],
+    [215,'🎮','Киберспортсмен','Быстрые руки и холодная голова. В шутерах ты опасен.'],
+    [230,'🏓','Теннисист','Шарик летит, а ты уже на месте.'],
+    [250,'🧑','Обычный человек','Типичная реакция здорового человека. Всё в норме.'],
+    [270,'🐶','Собака','Заметил, подумал, побежал. Хороший мальчик.'],
+    [290,'🐴','Лошадь','Резкий старт и сразу в галоп.'],
+    [310,'🚗','Водитель в пробке','Загорелся зелёный, но ты ещё смотришь в телефон.'],
+    [340,'🐘','Слон','Большой и мощный, но разгоняется не сразу.'],
+    [370,'👵','Бабушка','Реагируешь как бабушка у окна: спокойно и с достоинством.'],
+    [400,'🐧','Пингвин','На льду ты быстрее, чем на суше.'],
+    [450,'🐻','Медведь после спячки','Ещё не до конца проснулся. Кофе поможет.'],
+    [550,'🐢','Черепаха','Дойдёт до кнопки, но не сразу.'],
+    [700,'🦥','Ленивец','Ты двигаешься со скоростью ленивца. Куда спешить?'],
+    [900,'🐌','Улитка','Улитка бы тоже успела нажать… почти.'],
+    [Infinity,'🪨','Камень','Камень тоже никуда не торопится. Ты точно не уснул?']
+  ];
+  var DUEL=[[150,'🐱','Кошку','Кошка'],[185,'🏎️','Пилота Формулы-1','Пилот Формулы-1'],[250,'🧑','Обычного человека','Обычный человек'],[290,'🐴','Лошадь','Лошадь'],[370,'👵','Бабушку','Бабушка'],[700,'🦥','Ленивца','Ленивец']];
+  var ACH={first:'Первая попытка',u200:'Быстрее 200 мс',u150:'Скорость кошки: быстрее 150 мс',s5:'5 побед подряд',f1:'Обогнал пилота Формулы-1',trap:'Не поддался на ловушку',ser:'Серия из 5 завершена',lights:'Быстрый старт с огней F1'};
+
+  try{ var s=localStorage.getItem('reaction-best'); if(s) best=parseInt(s,10)||null; }catch(e){}
+  try{ var pg=JSON.parse(localStorage.getItem('reaction-prog')||'{}'); xp=pg.xp||0; ach=pg.ach||{}; exb=pg.exb||exb; }catch(e){}
+  function save(){ try{ localStorage.setItem('reaction-prog',JSON.stringify({xp:xp,ach:ach,exb:exb})); }catch(e){} }
+
+  var dsel=$('duel'); dsel.innerHTML='<option value="-1">Без дуэли</option>'+DUEL.map(function(d,i){return '<option value="'+i+'">'+d[1]+' '+d[3]+'</option>';}).join('');
+
+  function ladder(ms){ return LADDER.find(function(x){return ms<x[0];}); }
+  function fmt(ms){ return ms==null?'—':ms+' мс'; }
+  function rating(ms){
+    var r=ladder(ms), d=ms-AVG;
+    var diff=d===0?'Ровно как у среднего человека (≈ '+AVG+' мс).':'Средний человек ≈ '+AVG+' мс. Ты '+(d<0?'быстрее':'медленнее')+' на '+Math.abs(d)+' мс.';
+    return '<div class="who-emoji">'+r[1]+'</div><div class="who-title">Ты как: '+r[2]+'</div><div class="who-text">'+r[3]+'</div><div class="who-diff">'+diff+'</div>';
+  }
+
+  function lights(n){
+    var L=$('lights');
+    if(n<0){ L.innerHTML=''; return; }
+    var h=''; for(var i=0;i<5;i++) h+='<i'+(i<n?' class="on"':'')+'></i>';
+    L.innerHTML=h;
+  }
+  function paint(){
+    var c=state==='go'?'go':state==='early'?'early':state==='decoy'?'decoy':'';
+    var pl=state==='wait'||state==='go'||state==='decoy'||state==='pwait'||state==='pgo'||state==='rcount'||state==='rwait';
+    if(pl) c+=' playing';
+    if(state==='pwait'||state==='pgo') c+=' peri';
+    body.className=c.trim();
+    if(state!=='wait'&&state!=='rcount'&&state!=='rwait') lights(-1);
+  }
+
+  var actx=null;
+  function unlock(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){} }
+  function tone(freq,dur,type){
+    if(!soundOn||!actx) return;
+    try{
+      var o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime;
+      o.type=type||'square'; o.frequency.value=freq;
+      g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur);
+    }catch(e){}
+  }
+
+  var toastT=null;
+  function toast(t){ var el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){el.classList.remove('show');},3200); }
+  function grant(id){ if(!ach[id]){ ach[id]=1; notes.push('🏆 '+ACH[id]); } }
+
+  function render(){
+    $('top').textContent=best==null?'Проверь свою реакцию':'Лучший: '+best+' мс';
+    var last=times.slice(-5), a=last.length?Math.round(last.reduce(function(x,y){return x+y;},0)/last.length):null;
+    $('sBest').textContent=fmt(best); $('sAvg').textContent=fmt(a); $('sCnt').textContent=times.length;
+    var shown=times.slice(-10), max=Math.max.apply(null,shown.concat([1]));
+    $('bars').innerHTML=shown.map(function(t){ return '<i'+(t===best?' class="best"':'')+' title="'+t+' мс" style="height:'+Math.max(6,Math.round(t/max*100))+'%"></i>'; }).join('');
+    var lvl=Math.floor(xp/100)+1, names=['Новичок','Стажёр','Гонщик','Ас','Легенда'];
+    $('lvt').textContent='Уровень '+lvl+' · '+names[Math.min(4,Math.floor((lvl-1)/3))]+' · '+(xp%100)+'/100 XP'+(streak>1?' · 🔥 серия побед '+streak:'');
+    $('xp').style.width=(xp%100)+'%';
+    $('achl').innerHTML=Object.keys(ACH).map(function(k){ return '<li class="'+(ach[k]?'':'lock')+'">'+(ach[k]?'🏆 ':'🔒 ')+ACH[k]+'</li>'; }).join('');
+  }
+
+  function score(ms){
+    var target=duel>=0?DUEL[duel][0]:AVG, win=ms<target, out='';
+    notes=[]; streak=win?streak+1:0;
+    if(duel>=0){
+      var o=DUEL[duel];
+      out=win?'Победа! Обогнал '+o[2]+' '+o[1]+' на '+(target-ms)+' мс.':'Проигрыш: '+o[3]+' '+o[1]+' быстрее на '+(ms-target)+' мс.';
+    }
+    var gain=Math.max(5,Math.round((450-ms)/8))+(win?Math.min(streak,10)*2:0)+(win&&duel>=0?15:0);
+    var before=Math.floor(xp/100); xp+=gain;
+    if(Math.floor(xp/100)>before) notes.push('⬆️ Новый уровень: '+(Math.floor(xp/100)+1));
+    out+=' +'+gain+' XP'+(streak>1?' · 🔥 '+streak:'');
+    if(times.length===1) grant('first');
+    if(ms<200) grant('u200');
+    if(ms<150) grant('u150');
+    if(streak>=5) grant('s5');
+    if(duel>=0&&win&&DUEL[duel][0]===185) grant('f1');
+    if(trapPassed) grant('trap');
+    if(seriesOn&&series.length===0) grant('ser');
+    if(f1&&ms<250) grant('lights');
+    if(notes.length) toast(notes.join(' · '));
+    save();
+    return out;
+  }
+
+  function fire(){
+    state='go'; paint(); big.textContent='ЖМИ!'; msg.textContent=''; rank.innerHTML=''; tone(880,.25); t0=performance.now();
+  }
+  function start(){
+    if(ex==='peri'){ startPeri(); return; }
+    if(ex==='rhythm'){ startRhythm(); return; }
+    state='wait'; paint(); unlock(); trapPassed=false;
+    big.textContent='Жди…'; msg.textContent='Красный свет может появиться в любую секунду.'; rank.innerHTML='';
+    var d1=1500+Math.random()*2500;
+    if(f1){
+      lights(0); var n=0;
+      big.textContent='Приготовься'; msg.textContent='Жми, когда погаснут все огни.';
+      (function step(){
+        if(n<5){ n++; lights(n); tone(440,.12); timer=setTimeout(step,750); }
+        else { timer=setTimeout(function(){ lights(0); fire(); },400+Math.random()*2600); }
+      })();
+    } else if(traps && Math.random()<.5){
+      timer=setTimeout(function(){
+        state='decoy'; paint(); big.textContent='Зелёный'; msg.textContent='Это ловушка. Не жми!';
+        timer=setTimeout(function(){
+          state='wait'; paint(); big.textContent='Жди…'; msg.textContent='Красный свет может появиться в любую секунду.';
+          trapPassed=true; timer=setTimeout(fire,1000+Math.random()*2000);
+        },1200);
+      },d1);
+    } else {
+      timer=setTimeout(fire,d1+Math.random()*1000);
+    }
+  }
+
+  var EXMSG={none:START_MSG,peri:'Смотри на точку в центре. Когда сбоку вспыхнет красный огонёк, жми на ту сторону экрана (слева или справа, на клавиатуре стрелки).',rhythm:'Послушай четыре удара. Пятый пропущен: нажми там, где он должен быть.'};
+  function hideDot(){ $('pd').hidden=true; }
+  function exXp(g){ xp+=g; save(); render(); return ' +'+g+' XP'; }
+  function exFail(t,m){ state='early'; paint(); tone(180,.35,'sawtooth'); big.textContent=t; msg.textContent=m; rank.innerHTML=''; }
+  function startPeri(){
+    state='pwait'; paint(); unlock(); hideDot(); big.textContent='●'; rank.innerHTML='';
+    timer=setTimeout(function(){
+      pSide=Math.random()<.5?'L':'R';
+      var d=$('pd'); d.style.left=pSide==='L'?'8vw':'calc(92vw - 34px)'; d.style.top=(20+Math.random()*55)+'vh'; d.hidden=false;
+      state='pgo'; paint(); t0=performance.now();
+    },1500+Math.random()*2500);
+  }
+  function startRhythm(){
+    state='rcount'; paint(); unlock(); hideDot(); rI=600+Math.random()*400;
+    var n=0; big.textContent=''; msg.textContent='Считай удары…'; rank.innerHTML=''; lights(0);
+    function step(){
+      n++; lights(n); tone(n===1?880:660,.08);
+      if(n<4){ timer=setTimeout(step,rI); return; }
+      rT4=performance.now(); state='rwait'; paint(); msg.textContent='Жди пятый удар…';
+      timer=setTimeout(function(){ exFail('Не успел','Пятый удар прошёл. Нажми, чтобы попробовать снова.'); },rI*1.6);
+    }
+    timer=setTimeout(step,700);
+  }
+  function pressEx(side){
+    var now=performance.now();
+    if(state==='pwait'){ clearTimeout(timer); exFail('Рано!','Огонёк ещё не появился. Нажми, чтобы попробовать снова.'); return; }
+    if(state==='rcount'){ clearTimeout(timer); exFail('Рано!','Дождись четвёртого удара и считай пятый. Нажми, чтобы попробовать снова.'); return; }
+    if(state==='pgo'){
+      var ms=Math.round(now-t0); hideDot();
+      if(side&&side!==pSide){ exFail('Не та сторона','Огонёк был '+(pSide==='L'?'слева':'справа')+'. Нажми, чтобы попробовать снова.'); return; }
+      state='result'; paint();
+      var nb=exb.peri==null||ms<exb.peri; if(nb) exb.peri=ms;
+      big.textContent=ms+' мс';
+      msg.textContent=(ms/1000).toFixed(3).replace('.',',')+' с. '+(nb?'Новый рекорд упражнения! ':'')+'Нажми, чтобы повторить.'+exXp(Math.max(5,Math.round((600-ms)/10)));
+      rank.innerHTML='<div class="who-diff">Боковое зрение обычно чуть медленнее прямого. Лучший результат в этом упражнении: '+exb.peri+' мс.</div>';
+      return;
+    }
+    if(state==='rwait'){
+      clearTimeout(timer);
+      var off=Math.round(now-(rT4+rI)), ab=Math.abs(off);
+      state='result'; paint();
+      var g=ab<=30?'Идеально: ты чувствуешь ритм':ab<=60?'Отлично':ab<=120?'Хорошо, но можно точнее':'Мимо ритма, попробуй ещё';
+      if(exb.rhythm==null||ab<exb.rhythm) exb.rhythm=ab;
+      big.textContent=(off<0?'−':'+')+ab+' мс';
+      msg.textContent=(off===0?'Точно в ритм! ':off<0?'Ты нажал раньше ритма. ':'Ты нажал позже ритма. ')+'Нажми, чтобы повторить.'+exXp(Math.max(5,Math.round(50-ab/3)));
+      rank.innerHTML='<div class="who-title">'+g+'</div><div class="who-diff">Темп: '+Math.round(60000/rI)+' уд/мин. Лучшая точность: '+exb.rhythm+' мс.</div>';
+    }
+  }
+
+  function press(side){
+    if(state==='idle'||state==='result'||state==='early'){ start(); return; }
+    if(state==='pwait'||state==='pgo'||state==='rcount'||state==='rwait'){ pressEx(side); return; }
+    if(state==='wait'||state==='decoy'){
+      clearTimeout(timer); var d=state==='decoy'; state='early'; paint(); tone(180,.35,'sawtooth'); streak=0; render();
+      big.textContent=d?'Попался!':'Рано!';
+      msg.textContent=d?'Зелёный был ловушкой. Нажми, чтобы попробовать снова.':'Свет ещё не загорелся. Нажми, чтобы попробовать снова.';
+      rank.innerHTML=''; return;
+    }
+    if(state==='go'){
+      var ms=Math.round(performance.now()-t0);
+      state='result'; paint(); times.push(ms);
+      var isBest=best==null||ms<best;
+      if(isBest){ best=ms; try{localStorage.setItem('reaction-best',String(ms));}catch(e){} }
+      big.textContent=ms+' мс';
+      msg.textContent=(ms/1000).toFixed(3).replace('.',',')+' с. '+(isBest?'Новый рекорд! ':'')+'Нажми, чтобы сыграть ещё раз.';
+      rank.innerHTML=rating(ms);
+      var w=ladder(ms);
+      shareText='Моя реакция в игре «Красный свет»: '+ms+' мс, как '+w[1]+' '+w[2]+'. А ты быстрее?';
+      if(seriesOn){
+        series.push(ms);
+        if(series.length>=5){
+          var a=Math.round(series.reduce(function(x,y){return x+y;},0)/5), w2=ladder(a);
+          big.textContent=a+' мс';
+          msg.textContent='Итог серии из 5 раундов ('+series.join(', ')+'). Нажми, чтобы начать новую.';
+          rank.innerHTML=rating(a);
+          shareText='Моя средняя реакция за 5 раундов: '+a+' мс, как '+w2[1]+' '+w2[2]+'. А ты быстрее?';
+          series=[];
+        } else { msg.textContent+=' Раунд '+series.length+' из 5.'; }
+      }
+      var extra=score(ms); if(extra) msg.textContent+=' '+extra;
+      render();
+    }
+  }
+
+  function isOpen(){ return $('ov').classList.contains('open'); }
+  function openSheet(){ render(); $('ov').classList.add('open'); }
+  function closeSheet(){ $('ov').classList.remove('open'); if(document.activeElement) document.activeElement.blur(); stage.focus(); }
+
+  stage.addEventListener('pointerdown',function(e){ e.preventDefault(); if(!isOpen()) press(e.clientX<window.innerWidth/2?'L':'R'); });
+  document.addEventListener('keydown',function(e){
+    if(e.code==='Escape'&&isOpen()){ closeSheet(); return; }
+    if(isOpen()) return;
+    var k=e.code;
+    if(k==='Space'||k==='Enter'||k==='ArrowLeft'||k==='ArrowRight'){ e.preventDefault(); if(!e.repeat) press(k==='ArrowLeft'?'L':k==='ArrowRight'?'R':null); }
+  });
+  document.addEventListener('keyup',function(e){ if(e.code==='Space'&&!isOpen()) e.preventDefault(); });
+
+  $('gear').addEventListener('click',openSheet);
+  $('close').addEventListener('click',closeSheet);
+  $('ov').addEventListener('pointerdown',function(e){ if(e.target===this) closeSheet(); });
+
+  $('f1').addEventListener('change',function(){ f1=this.checked; });
+  $('trp').addEventListener('change',function(){ traps=this.checked; });
+  $('ser').addEventListener('change',function(){ seriesOn=this.checked; series=[]; });
+  $('snd').addEventListener('change',function(){ soundOn=this.checked; unlock(); if(soundOn) tone(660,.12); });
+  dsel.addEventListener('change',function(){ duel=parseInt(this.value,10); streak=0; render(); });
+  $('ex').addEventListener('change',function(){
+    ex=this.value; clearTimeout(timer); hideDot(); state='idle'; paint();
+    big.textContent='Старт'; msg.textContent=EXMSG[ex]; rank.innerHTML='';
+  });
+
+  $('share').addEventListener('click',function(){
+    var b=this, t=shareText||'Сыграй в «Красный свет» и проверь свою реакцию!';
+    function say(s){ b.textContent=s; setTimeout(function(){ b.textContent='Поделиться результатом'; },1500); }
+    try{ navigator.clipboard.writeText(t).then(function(){say('Скопировано');},function(){say('Не вышло');}); }catch(err){ say('Не вышло'); }
+  });
+
+  var rt=null;
+  $('reset').addEventListener('click',function(){
+    var b=this;
+    if(!rt){ b.textContent='Точно сбросить?'; rt=setTimeout(function(){ rt=null; b.textContent='Сбросить всё'; },3000); return; }
+    clearTimeout(rt); rt=null; b.textContent='Сбросить всё';
+    clearTimeout(timer); times=[]; best=null; series=[]; shareText=''; xp=0; ach={}; exb={peri:null,rhythm:null}; hideDot(); streak=0; state='idle';
+    try{localStorage.removeItem('reaction-best');}catch(e){}
+    save(); paint(); big.textContent='Старт'; msg.textContent=START_MSG; rank.innerHTML=''; render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
